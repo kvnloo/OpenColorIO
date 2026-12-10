@@ -10094,6 +10094,64 @@ colorspaces:
 
 }
 
+OCIO_ADD_TEST(Config, virtual_display_icc_attribute_and_case)
+{
+    // The instantiated display color space references its ICC profile through the
+    // icc_profile_name interchange attribute, and an existing display whose name only
+    // differs by case is updated instead of failing to be found.
+
+    static constexpr char CONFIG[]{ R"(ocio_profile_version: 2
+
+roles:
+  default: raw
+
+file_rules:
+  - !<Rule> {name: Default, colorspace: default}
+
+displays:
+  Raw:
+    - !<View> {name: Raw, colorspace: raw}
+
+virtual_display:
+  - !<View> {name: Raw, colorspace: raw}
+
+colorspaces:
+  - !<ColorSpace>
+    name: raw
+)" };
+
+    std::istringstream iss;
+    iss.str(CONFIG);
+    OCIO::ConstConfigRcPtr config;
+    OCIO_CHECK_NO_THROW(config = OCIO::Config::CreateFromStream(iss));
+
+    static const std::string ICCProfileFilepath
+        = std::string(OCIO::GetTestFilesDir()) + "/icc-test-1.icc";
+
+    OCIO::ConfigRcPtr cfg = config->createEditableCopy();
+    int displayPos = -1;
+    OCIO_CHECK_NO_THROW(displayPos = cfg->instantiateDisplayFromICCProfile(ICCProfileFilepath.c_str()));
+    OCIO_REQUIRE_EQUAL(displayPos, config->getNumDisplays());
+
+    const std::string displayName = cfg->getDisplay(displayPos);
+    OCIO::ConstColorSpaceRcPtr cs = cfg->getColorSpace(displayName.c_str());
+    OCIO_REQUIRE_ASSERT(cs);
+    OCIO_CHECK_EQUAL(displayName, std::string(cs->getInterchangeAttribute("icc_profile_name")));
+
+    // An existing display matching only case-insensitively is replaced.
+
+    std::string upperName = displayName;
+    for (char & c : upperName) { c = static_cast<char>(std::toupper(static_cast<unsigned char>(c))); }
+    OCIO_REQUIRE_ASSERT(upperName != displayName);
+
+    cfg = config->createEditableCopy();
+    cfg->addDisplayView(upperName.c_str(), "Raw", "raw", "");
+    OCIO_CHECK_EQUAL(1 + config->getNumDisplays(), cfg->getNumDisplays());
+    OCIO_CHECK_NO_THROW(displayPos = cfg->instantiateDisplayFromICCProfile(ICCProfileFilepath.c_str()));
+    OCIO_CHECK_EQUAL(displayPos, config->getNumDisplays());
+    OCIO_CHECK_EQUAL(1 + config->getNumDisplays(), cfg->getNumDisplays());
+}
+
 OCIO_ADD_TEST(Config, virtual_display_v2_only)
 {
     // Test that the virtual display is only supported by v2 or higher.

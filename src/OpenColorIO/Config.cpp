@@ -1155,6 +1155,7 @@ public:
             cs->setDescription(oss.str().c_str());
             cs->setTransform(file, COLORSPACE_DIR_FROM_REFERENCE);
             cs->setEncoding("sdr-video");
+            cs->setInterchangeAttribute("icc_profile_name", monitorDescription.c_str());
 
             // Note that it adds it or updates the existing one.
             m_allColorSpaces->addColorSpace(cs);
@@ -1220,7 +1221,7 @@ public:
 
         for (size_t idx = 0; idx < m_displayCache.size(); ++idx)
         {
-            if (0==strcmp(m_displayCache[idx].c_str(), colorSpaceName.c_str()))
+            if (0==Platform::Strcasecmp(m_displayCache[idx].c_str(), colorSpaceName.c_str()))
             {
                 return static_cast<int>(idx);
             }
