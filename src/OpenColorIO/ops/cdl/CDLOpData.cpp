@@ -388,6 +388,12 @@ void CDLOpData::getSimplerReplacement(OpDataVec & tmpops) const
     if (getDirection() == TRANSFORM_DIR_INVERSE)
     {
         std::reverse(tmpops.begin(), tmpops.end());
+
+        // The reverse CDL clamps its output as well as its input (CLF Rev equation).
+        if (isClamping())
+        {
+            tmpops.emplace_back(std::make_shared<RangeOpData>(0., 1., 0., 1.));
+        }
     }
 }
 

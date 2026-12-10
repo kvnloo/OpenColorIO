@@ -620,3 +620,35 @@ OCIO_ADD_TEST(CDLTransform, apply_optimize_simplify)
     OCIO_CHECK_CLOSE(pixNoSimplify[1], pixSimplify[1], error);
     OCIO_CHECK_CLOSE(pixNoSimplify[2], pixSimplify[2], error);
 }
+
+// Issue #2359: the optimizer must keep the final [0,1] clamp of a reverse CDL_ASC.
+OCIO_ADD_TEST(CDLTransform, reverse_asc_cdl_keeps_final_clamp_when_optimized)
+{
+    auto config = OCIO::Config::CreateRaw()->createEditableCopy();
+
+    for (double sat : { 1.0, 0.5 })
+    {
+        auto cdl = OCIO::CDLTransform::Create();
+        const double slope[3]  = { 0.5, 0.5, 0.5 };
+        const double offset[3] = { 0.1, 0.1, 0.1 };
+        cdl->setSlope(slope);
+        cdl->setOffset(offset);
+        cdl->setSat(sat);
+        cdl->setStyle(OCIO::CDL_ASC);
+        cdl->setDirection(OCIO::TRANSFORM_DIR_INVERSE);
+
+        OCIO::ConstProcessorRcPtr proc = config->getProcessor(cdl);
+
+        const float src[3] = { 0.0f, 0.5f, 1.0f };
+        float ref[3] = { src[0], src[1], src[2] };
+        float opt[3] = { src[0], src[1], src[2] };
+        proc->getOptimizedCPUProcessor(OCIO::OPTIMIZATION_NONE)->applyRGB(ref);
+        proc->getOptimizedCPUProcessor(OCIO::OPTIMIZATION_DEFAULT)->applyRGB(opt);
+
+        for (int i = 0; i < 3; ++i)
+        {
+            OCIO_CHECK_ASSERT(ref[i] >= 0.0f && ref[i] <= 1.0f);
+            OCIO_CHECK_CLOSE(opt[i], ref[i], 1e-5f);
+        }
+    }
+}
